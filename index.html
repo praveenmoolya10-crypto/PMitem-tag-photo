@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Item + Tag Photo</title>
+<style>
+:root{--acc:#e8562a;--ok:#2fb36d}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:#fff;font:16px/1.4 system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(#000c,#0000)}
+.step{flex:1;font-weight:800;font-size:22px}
+.step small{display:block;font-weight:500;font-size:14px;opacity:.85}
+.pill{background:#fff2;border-radius:999px;padding:10px 16px;font-weight:700;min-height:44px}
+#guide{position:fixed;left:50%;top:46%;width:62vw;height:62vh;max-width:420px;transform:translate(-50%,-50%);border:4px solid var(--acc);border-radius:14px;box-shadow:0 0 0 9999px #0008;display:none;pointer-events:none}
+#guide span{position:absolute;top:-34px;left:0;right:0;text-align:center;font-weight:800;text-shadow:0 1px 3px #000}
+body.tag #guide{display:block}
+.bot{position:fixed;left:0;right:0;bottom:0;padding:18px 20px calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:linear-gradient(#0000,#000c)}
+#shut{width:86px;height:86px;border-radius:50%;background:#fff;border:6px solid #fff6;box-shadow:0 0 0 4px #000 inset;justify-self:center}
+#shut:active{transform:scale(.92)}
+body.tag #shut{background:var(--acc)}
+#thumb{justify-self:start;width:58px;height:58px;border-radius:10px;overflow:hidden;border:2px solid #fff;display:none;position:relative}
+#thumb img{width:100%;height:100%;object-fit:cover}
+#thumb b{position:absolute;inset:auto 0 0;background:#000a;font-size:11px;text-align:center}
+#list{justify-self:end;position:relative;width:58px;height:58px;border-radius:10px;background:#fff2;display:grid;place-items:center;font-weight:800;font-size:13px}
+#cnt{position:absolute;top:-8px;right:-8px;min-width:26px;height:26px;border-radius:13px;background:var(--ok);display:grid;place-items:center;font-size:14px;padding:0 6px}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#flash.on{opacity:.8;transition:none}
+#msg{position:fixed;left:16px;right:16px;bottom:150px;text-align:center;font-weight:700;text-shadow:0 1px 4px #000;min-height:22px}
+/* start + error screen */
+#start{position:fixed;inset:0;background:#111;display:grid;place-items:center;padding:24px;text-align:center;z-index:5}
+#start h1{font-size:28px;margin-bottom:8px}
+#start p{opacity:.8;margin-bottom:22px}
+.big{background:var(--acc);border-radius:14px;padding:18px 28px;font-weight:800;font-size:20px;min-height:56px}
+/* photos sheet */
+#sheet{position:fixed;inset:0;background:#111;z-index:6;display:none;flex-direction:column}
+#sheet.on{display:flex}
+.sh{padding:calc(12px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #333}
+.sh h2{flex:1;font-size:20px}
+#grid{flex:1;overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-content:start}
+.card{position:relative;border-radius:10px;overflow:hidden;border:3px solid transparent;background:#222}
+.card.sel{border-color:var(--ok)}
+.card img{width:100%;display:block;aspect-ratio:9/8;object-fit:cover}
+.card i{position:absolute;top:6px;left:6px;width:28px;height:28px;border-radius:50%;background:#000a;border:2px solid #fff;font-style:normal;display:grid;place-items:center;font-weight:800}
+.card.sel i{background:var(--ok)}
+.card b{position:absolute;bottom:0;left:0;right:0;background:#000a;font-size:12px;padding:3px 6px;font-weight:600}
+.empty{grid-column:1/-1;opacity:.7;text-align:center;padding:40px 10px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #333}
+.acts .big{font-size:18px;padding:14px}
+.acts .g{background:#333}
+.acts .d{background:#3a1a14;color:#ffb3a1;grid-column:1/-1;font-size:16px;min-height:48px;padding:10px}
+#note{padding:0 14px;font-size:13px;opacity:.8;min-height:18px}
+/* in-page confirm */
+#ask{position:fixed;inset:0;background:#000b;z-index:7;display:none;place-items:center;padding:24px}
+#ask.on{display:grid}
+#ask div{background:#222;border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center}
+#ask p{margin-bottom:16px;font-weight:700}
+#ask .row{display:flex;gap:10px}
+#ask .row button{flex:1}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<div id="guide"><span>Fit the tag inside the box</span></div>
+
+<div class="top">
+  <div class="step" id="step">1 · Item photo<small>Point at the item and tap the button</small></div>
+  <button class="pill" id="undo" hidden>Retake item</button>
+</div>
+
+<div id="msg" role="status"></div>
+
+<div class="bot">
+  <button id="thumb" aria-label="Item photo taken"><img id="thumbImg" alt=""><b>ITEM</b></button>
+  <button id="shut" aria-label="Take photo"></button>
+  <button id="list" aria-label="Open photos">PHOTOS<span id="cnt">0</span></button>
+</div>
+<div id="flash"></div>
+
+<div id="start">
+  <div>
+    <h1>Item + Tag Photo</h1>
+    <p id="startTxt">Tap Start. Allow the camera the first time.</p>
+    <button class="big" id="go">Start camera</button>
+  </div>
+</div>
+
+<div id="sheet">
+  <div class="sh"><h2 id="shTitle">Photos</h2><button class="pill" id="selAll">Select all</button><button class="pill" id="close">Camera</button></div>
+  <div id="grid"></div>
+  <p id="note"></p>
+  <div class="acts">
+    <button class="big" id="send">Send</button>
+    <button class="big g" id="save">Save to phone</button>
+    <button class="big d" id="del">Delete selected</button>
+  </div>
+</div>
+
+<div id="ask"><div><p id="askTxt"></p><div class="row"><button class="big g" id="no">No</button><button class="big" id="yes">Yes</button></div></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const video=$('cam');
+let item=null;              // canvas of item photo waiting for its tag
+let photos=[];              // {id,blob,url,name,sel}
+let seq=1, busy=false, lock=null, db=null;
+
+const msg=(t,ms)=>{$('msg').textContent=t||'';if(ms)setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},ms)};
+const p2=n=>String(n).padStart(2,'0');
+const stamp=()=>{const d=new Date();return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())};
+
+/* ---------- storage: keeps photos if Chrome reloads the page ---------- */
+function openDB(){return new Promise(ok=>{try{const r=indexedDB.open('itemtag',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}})}
+function dbPut(p){if(!db)return;try{db.transaction('p','readwrite').objectStore('p').put({id:p.id,blob:p.blob,name:p.name})}catch(e){}}
+function dbDel(id){if(!db)return;try{db.transaction('p','readwrite').objectStore('p').delete(id)}catch(e){}}
+function dbAll(){return new Promise(ok=>{if(!db)return ok([]);try{const r=db.transaction('p').objectStore('p').getAll();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>ok([])}catch(e){ok([])}})}
+
+/* ---------- camera ---------- */
+async function startCam(){
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});
+    video.srcObject=s;await video.play();
+    $('start').style.display='none';
+    keepAwake();
+  }catch(e){
+    $('startTxt').textContent='Camera did not open. Tap Start again and choose Allow. If it still fails, open this page in Chrome (not inside another app).';
+  }
+}
+async function keepAwake(){try{if('wakeLock' in navigator)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();if(video.srcObject&&video.paused)video.play().catch(()=>{})}});
+$('go').onclick=startCam;
+
+/* grab what the camera sees; for the tag, only the part inside the orange box */
+function grab(box){
+  const vw=video.videoWidth,vh=video.videoHeight;
+  const sw=innerWidth,shh=innerHeight;
+  const k=Math.max(sw/vw,shh/vh);                 // object-fit: cover scale
+  const ox=(vw*k-sw)/2,oy=(vh*k-shh)/2;           // hidden overflow
+  let sx=0,sy=0,cw=vw,ch=vh;
+  if(box){const r=$('guide').getBoundingClientRect();sx=(r.left+ox)/k;sy=(r.top+oy)/k;cw=r.width/k;ch=r.height/k}
+  else{sx=ox/k;sy=oy/k;cw=sw/k;ch=shh/k}           // item: what is on screen
+  const c=document.createElement('canvas');c.width=Math.round(cw);c.height=Math.round(ch);
+  c.getContext('2d').drawImage(video,sx,sy,cw,ch,0,0,c.width,c.height);
+  return c;
+}
+
+function merge(it,tg){
+  const H=1600,gap=12,pad=20;
+  const itemW=Math.round(it.width*H/it.height);
+  const tagW=Math.max(560,Math.round(itemW*.5));
+  const c=document.createElement('canvas');c.width=itemW+gap+tagW;c.height=H;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,H);x.imageSmoothingQuality='high';
+  x.drawImage(it,0,0,itemW,H);
+  const k=Math.min((tagW-pad*2)/tg.width,(H-pad*2)/tg.height);
+  const dw=tg.width*k,dh=tg.height*k;
+  x.drawImage(tg,itemW+gap+(tagW-dw)/2,(H-dh)/2,dw,dh);
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
+}
+
+function flash(){const f=$('flash');f.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('on')));try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}
+
+function setMode(){
+  const tag=!!item;
+  document.body.classList.toggle('tag',tag);
+  $('step').innerHTML=tag?'2 · Tag photo<small>Hold the tag inside the orange box</small>':'1 · Item photo<small>Point at the item and tap the button</small>';
+  $('undo').hidden=!tag;
+  $('thumb').style.display=tag?'block':'none';
+}
+
+$('shut').onclick=async()=>{
+  if(busy||!video.videoWidth)return;
+  busy=true;flash();
+  try{
+    if(!item){
+      item=grab(false);
+      $('thumbImg').src=item.toDataURL('image/jpeg',.5);
+      setMode();
+    }else{
+      const tg=grab(true),it=item;item=null;setMode();
+      const blob=await merge(it,tg);
+      if(!blob)throw 0;
+      const p={id:Date.now()+'_'+seq,blob,url:URL.createObjectURL(blob),name:'Item_'+p2(seq).padStart(3,'0')+'_'+stamp()+'.jpg',sel:true};
+      seq++;photos.push(p);dbPut(p);count();
+      msg('Photo '+photos.length+' ready',1200);
+    }
+  }catch(e){msg('Could not take photo. Try again.',2000)}
+  busy=false;
+};
+$('undo').onclick=()=>{item=null;setMode();msg('Take the item photo again',1500)};
+$('thumb').onclick=$('undo').onclick;
+
+function count(){$('cnt').textContent=photos.length}
+
+/* ---------- photos sheet ---------- */
+function render(){
+  const g=$('grid');g.replaceChildren();
+  if(!photos.length){const e=document.createElement('div');e.className='empty';e.textContent='No photos yet. Go back to the camera.';g.appendChild(e)}
+  photos.forEach((p,i)=>{
+    const d=document.createElement('button');d.className='card'+(p.sel?' sel':'');
+    const im=new Image();im.src=p.url;im.alt='';im.loading='lazy';
+    const t=document.createElement('i');t.textContent=p.sel?'✓':'';
+    const b=document.createElement('b');b.textContent='#'+(i+1);
+    d.append(im,t,b);d.onclick=()=>{p.sel=!p.sel;render()};g.appendChild(d);
+  });
+  const n=photos.filter(p=>p.sel).length;
+  $('shTitle').textContent=n+' of '+photos.length+' selected';
+  $('selAll').textContent=n===photos.length&&n?'Select none':'Select all';
+  $('note').textContent=n>30?'WhatsApp may take only 30 at a time. Send in two parts if it fails.':'';
+}
+$('list').onclick=()=>{render();$('sheet').classList.add('on')};
+$('close').onclick=()=>$('sheet').classList.remove('on');
+$('selAll').onclick=()=>{const all=photos.every(p=>p.sel);photos.forEach(p=>p.sel=!all);render()};
+const chosen=()=>photos.filter(p=>p.sel);
+
+function ask(t){return new Promise(ok=>{$('askTxt').textContent=t;$('ask').classList.add('on');$('yes').onclick=()=>{$('ask').classList.remove('on');ok(true)};$('no').onclick=()=>{$('ask').classList.remove('on');ok(false)}})}
+
+$('send').onclick=async()=>{
+  const c=chosen();if(!c.length){$('note').textContent='Select photos first.';return}
+  const files=c.map(p=>new File([p.blob],p.name,{type:'image/jpeg'}));
+  if(!navigator.canShare||!navigator.canShare({files})){$('note').textContent='Sending is not supported here. Use Save to phone, then send from the gallery.';return}
+  try{
+    await navigator.share({files});
+    if(await ask('Sent. Remove these '+c.length+' photos from the app?'))remove(c);
+  }catch(e){if(e&&e.name!=='AbortError')$('note').textContent='Could not send. Try fewer photos at once.'}
+};
+$('save').onclick=async()=>{
+  const c=chosen();if(!c.length){$('note').textContent='Select photos first.';return}
+  for(const p of c){const a=document.createElement('a');a.href=p.url;a.download=p.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,350))}
+  $('note').textContent='Saved '+c.length+' photo(s) to Downloads. They also show in your gallery.';
+};
+$('del').onclick=async()=>{const c=chosen();if(c.length&&await ask('Delete '+c.length+' photo(s)?'))remove(c)};
+function remove(list){const ids=new Set(list.map(p=>p.id));photos.forEach(p=>{if(ids.has(p.id)){URL.revokeObjectURL(p.url);dbDel(p.id)}});photos=photos.filter(p=>!ids.has(p.id));count();render()}
+
+/* ---------- boot ---------- */
+(async()=>{
+  db=await openDB();
+  const old=await dbAll();
+  old.sort((a,b)=>a.id<b.id?-1:1).forEach(o=>photos.push({id:o.id,blob:o.blob,url:URL.createObjectURL(o.blob),name:o.name,sel:true}));
+  seq=photos.length+1;count();setMode();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)$('startTxt').textContent='This browser cannot open the camera. Open the page in Chrome.';
+})();
+}
+</script>
+</body>
+</html>
