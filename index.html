@@ -209,11 +209,18 @@ $('shut').onclick=async()=>{
 };
 $('undo').onclick=()=>{item=null;setMode();msg('Take the item photo again',1500)};
 $('thumb').onclick=$('undo').onclick;
-$('mode').onclick=()=>{
+$('mode').onclick=async()=>{
   if(busy)return;
-  single=!single;item=null;
+  busy=true;
+  single=!single;
+  const kept=item;item=null;
   try{localStorage.setItem('itemtag_mode',single?'single':'pair')}catch(e){}
-  setMode();msg(single?'Single photo mode':'Item + Tag mode',1200);
+  setMode();
+  // item photo already taken but no tag: keep it as a single photo
+  if(single&&kept){
+    try{const blob=await toJpeg(kept);if(blob){addPhoto(blob,'Photo');msg('Item photo kept as single photo',1500)}}catch(e){}
+  }else msg(single?'Single photo mode':'Item + Tag mode',1200);
+  busy=false;
 };
 
 function count(){$('cnt').textContent=photos.length}
