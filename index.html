@@ -16,6 +16,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .step{flex:1;font-weight:800;font-size:22px}
 .step small{display:block;font-weight:500;font-size:14px;opacity:.85}
 .pill{background:#fff2;border-radius:999px;padding:10px 16px;font-weight:700;min-height:44px}
+#mode{background:var(--ok);white-space:nowrap}
+body.single #mode{background:#2a7de1}
 #guide{position:fixed;left:50%;top:46%;width:62vw;height:62vh;max-width:420px;transform:translate(-50%,-50%);border:4px solid var(--acc);border-radius:14px;box-shadow:0 0 0 9999px #0008;display:none;pointer-events:none}
 #guide span{position:absolute;top:-34px;left:0;right:0;text-align:center;font-weight:800;text-shadow:0 1px 3px #000}
 body.tag #guide{display:block}
@@ -23,7 +25,7 @@ body.tag #guide{display:block}
 #shut{width:86px;height:86px;border-radius:50%;background:#fff;border:6px solid #fff6;box-shadow:0 0 0 4px #000 inset;justify-self:center}
 #shut:active{transform:scale(.92)}
 body.tag #shut{background:var(--acc)}
-#thumb{justify-self:start;width:58px;height:58px;border-radius:10px;overflow:hidden;border:2px solid #fff;display:none;position:relative}
+#thumb{justify-self:start;width:58px;height:58px;border-radius:10px;overflow:hidden;border:2px solid #fff;visibility:hidden;position:relative}
 #thumb img{width:100%;height:100%;object-fit:cover}
 #thumb b{position:absolute;inset:auto 0 0;background:#000a;font-size:11px;text-align:center}
 #list{justify-self:end;position:relative;width:58px;height:58px;border-radius:10px;background:#fff2;display:grid;place-items:center;font-weight:800;font-size:13px}
@@ -70,6 +72,7 @@ body.tag #shut{background:var(--acc)}
 <div class="top">
   <div class="step" id="step">1 · Item photo<small>Point at the item and tap the button</small></div>
   <button class="pill" id="undo" hidden>Retake item</button>
+  <button class="pill" id="mode" aria-label="Change photo mode">Item + Tag</button>
 </div>
 
 <div id="msg" role="status"></div>
@@ -109,6 +112,8 @@ const video=$('cam');
 let item=null;              // canvas of item photo waiting for its tag
 let photos=[];              // {id,blob,url,name,sel}
 let seq=1, busy=false, lock=null, db=null;
+let single=false;             // true = one photo per tap, no tag
+try{single=localStorage.getItem('itemtag_mode')==='single'}catch(e){}
 
 const msg=(t,ms)=>{$('msg').textContent=t||'';if(ms)setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},ms)};
 const p2=n=>String(n).padStart(2,'0');
@@ -149,6 +154,13 @@ function grab(box){
   return c;
 }
 
+function toJpeg(c){return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85))}
+function addPhoto(blob,prefix){
+  const p={id:Date.now()+'_'+seq,blob,url:URL.createObjectURL(blob),name:prefix+'_'+String(seq).padStart(3,'0')+'_'+stamp()+'.jpg',sel:true};
+  seq++;photos.push(p);dbPut(p);count();
+  msg('Photo '+photos.length+' ready',1200);
+}
+
 function merge(it,tg){
   const H=1600,gap=12,pad=20;
   const itemW=Math.round(it.width*H/it.height);
@@ -165,18 +177,24 @@ function merge(it,tg){
 function flash(){const f=$('flash');f.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('on')));try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}
 
 function setMode(){
-  const tag=!!item;
+  const tag=!single&&!!item;
   document.body.classList.toggle('tag',tag);
-  $('step').innerHTML=tag?'2 · Tag photo<small>Hold the tag inside the orange box</small>':'1 · Item photo<small>Point at the item and tap the button</small>';
+  document.body.classList.toggle('single',single);
+  $('mode').textContent=single?'Single photo':'Item + Tag';
+  $('step').innerHTML=single?'Single photo<small>Tap the button. Each tap is one photo</small>':tag?'2 · Tag photo<small>Hold the tag inside the orange box</small>':'1 · Item photo<small>Point at the item and tap the button</small>';
   $('undo').hidden=!tag;
-  $('thumb').style.display=tag?'block':'none';
+  $('thumb').style.visibility=tag?'visible':'hidden';
 }
 
 $('shut').onclick=async()=>{
   if(busy||!video.videoWidth)return;
   busy=true;flash();
   try{
-    if(!item){
+    if(single){
+      const blob=await toJpeg(grab(false));
+      if(!blob)throw 0;
+      addPhoto(blob,'Photo');
+    }else if(!item){
       item=grab(false);
       $('thumbImg').src=item.toDataURL('image/jpeg',.5);
       setMode();
@@ -184,15 +202,19 @@ $('shut').onclick=async()=>{
       const tg=grab(true),it=item;item=null;setMode();
       const blob=await merge(it,tg);
       if(!blob)throw 0;
-      const p={id:Date.now()+'_'+seq,blob,url:URL.createObjectURL(blob),name:'Item_'+p2(seq).padStart(3,'0')+'_'+stamp()+'.jpg',sel:true};
-      seq++;photos.push(p);dbPut(p);count();
-      msg('Photo '+photos.length+' ready',1200);
+      addPhoto(blob,'Item');
     }
   }catch(e){msg('Could not take photo. Try again.',2000)}
   busy=false;
 };
 $('undo').onclick=()=>{item=null;setMode();msg('Take the item photo again',1500)};
 $('thumb').onclick=$('undo').onclick;
+$('mode').onclick=()=>{
+  if(busy)return;
+  single=!single;item=null;
+  try{localStorage.setItem('itemtag_mode',single?'single':'pair')}catch(e){}
+  setMode();msg(single?'Single photo mode':'Item + Tag mode',1200);
+};
 
 function count(){$('cnt').textContent=photos.length}
 
